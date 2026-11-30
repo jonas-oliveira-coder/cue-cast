@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CueCast Telão • Broadcast Wi-Fi</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: #0a0a0c;
+      color: #f1f0f4;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+      padding: 24px;
+    }
+
+    /* Top Bar Status */
+    header {
+      width: 100%;
+      max-width: 1200px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 24px;
+      background: rgba(25, 27, 34, 0.75);
+      backdrop-filter: blur(12px);
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .brand {
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.1rem;
+    }
+    .brand span {
+      color: #9cd5ff;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.05);
+      color: #aaa;
+    }
+    .badge.connected {
+      background: rgba(46, 213, 115, 0.15);
+      color: #2ed573;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* Stage Presentation Container */
+    main {
+      width: 100%;
+      max-width: 1200px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      position: relative;
+    }
+
+    /* Stage Lyrics Display */
+    .lyrics-stage {
+      text-align: center;
+      max-width: 900px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .lyric-prev {
+      font-size: 1.5rem;
+      color: rgba(255, 255, 255, 0.3);
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+    .lyric-active {
+      font-size: 3.2rem;
+      font-weight: 800;
+      line-height: 1.25;
+      color: #ffffff;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.7);
+      transition: all 0.25s cubic-bezier(0.2, 0, 0, 1);
+    }
+    .lyric-active.highlight {
+      color: #79c0ff;
+    }
+    .lyric-next {
+      font-size: 1.8rem;
+      color: rgba(255, 255, 255, 0.6);
+      font-weight: 600;
+      transition: all 0.3s ease;
+    }
+
+    /* Optional Video Player for Stage Background/Visuals */
+    #videoStage {
+      width: 100%;
+      max-height: 55vh;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      object-fit: cover;
+      margin-bottom: 24px;
+      background: #000;
+      display: none;
+    }
+
+    /* Progress & Time Footer */
+    footer {
+      width: 100%;
+      max-width: 1200px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 16px 24px;
+      background: rgba(25, 27, 34, 0.6);
+      backdrop-filter: blur(12px);
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #388bfd, #58a6ff);
+      transition: width 0.1s linear;
+    }
+    .time-info {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      color: rgba(255, 255, 255, 0.5);
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <span>CueCast</span> Telão de Palco
+    </div>
+    <div id="statusBadge" class="badge">
+      <span class="dot"></span>
+      <span id="statusText">Conectando ao celular...</span>
+    </div>
+  </header>
+
+  <main>
+    <video id="videoStage" playsinline muted></video>
+
+    <div class="lyrics-stage">
+      <div id="lyricPrev" class="lyric-prev"></div>
+      <div id="lyricActive" class="lyric-active">Aguardando início da trilha...</div>
+      <div id="lyricNext" class="lyric-next"></div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="progress-bar">
+      <div id="progressFill" class="progress-fill"></div>
+    </div>
+    <div class="time-info">
+      <span id="currentTime">00:00</span>
+      <span id="stageState">SINCRONIZADO</span>
+      <span id="totalTime">00:00</span>
+    </div>
+  </footer>
+
+  <script>
+    const statusBadge = document.getElementById("statusBadge");
+    const statusText = document.getElementById("statusText");
+    const lyricPrev = document.getElementById("lyricPrev");
+    const lyricActive = document.getElementById("lyricActive");
+    const lyricNext = document.getElementById("lyricNext");
+    const progressFill = document.getElementById("progressFill");
+    const currentTimeEl = document.getElementById("currentTime");
+    const totalTimeEl = document.getElementById("totalTime");
+    const stageStateEl = document.getElementById("stageState");
+    const videoStage = document.getElementById("videoStage");
+
+    function formatTime(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const min = Math.floor(totalSec / 60);
+      const sec = totalSec % 60;
+      return String(min).padStart(2, '0') + ":" + String(sec).padStart(2, '0');
+    }
+
+    function connectWs() {
+      const loc = window.location;
+      const wsUrl = (loc.protocol === "https:" ? "wss://" : "ws://") + loc.host + "/sync";
+      const ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        statusBadge.classList.add("connected");
+        statusText.textContent = "Wi-Fi Conectado • Palco Ativo";
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          
+          if (data.type === "SYNC") {
+            // Atualiza letras
+            if (data.activeLyric) {
+              lyricActive.textContent = data.activeLyric;
+              lyricActive.classList.add("highlight");
+            } else {
+              lyricActive.textContent = "•••";
+              lyricActive.classList.remove("highlight");
+            }
+            lyricPrev.textContent = data.prevLyric || "";
+            lyricNext.textContent = data.nextLyric ? "Próxima: " + data.nextLyric : "";
+
+            // Atualiza tempos e barra
+            currentTimeEl.textContent = formatTime(data.currentMs || 0);
+            if (data.durationMs && data.durationMs > 0) {
+              totalTimeEl.textContent = formatTime(data.durationMs);
+              const pct = Math.min(100, Math.max(0, (data.currentMs / data.durationMs) * 100));
+              progressFill.style.width = pct + "%";
+            }
+
+            stageStateEl.textContent = data.isPlaying ? "TOCANDO" : "PAUSADO";
+
+            // Sincroniza vídeo de fundo se presente
+            if (videoStage.src && Math.abs(videoStage.currentTime - (data.currentMs / 1000)) > 0.4) {
+              videoStage.currentTime = data.currentMs / 1000;
+            }
+            if (data.isPlaying && videoStage.paused) {
+              videoStage.play().catch(() => {});
+            } else if (!data.isPlaying && !videoStage.paused) {
+              videoStage.pause();
+            }
+          }
+        } catch (e) {
+          console.error("Erro no processamento do frame:", e);
+        }
+      };
+
+      ws.onclose = () => {
+        statusBadge.classList.remove("connected");
+        statusText.textContent = "Reconectando em 2s...";
+        setTimeout(connectWs, 2000);
+      };
+
+      ws.onerror = () => {
+        ws.close();
+      };
+    }
+
+    connectWs();
+  </script>
+</body>
+</html>
